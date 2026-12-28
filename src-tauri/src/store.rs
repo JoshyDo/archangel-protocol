@@ -160,8 +160,8 @@ impl Store {
                     [],
                 )?;
             }
-            if store.manual_session()? {
-                store.set_manual_session(false)?;
+            if store.personal_session()? {
+                store.set_personal_session(false)?;
             }
             Ok(())
         })?;
@@ -169,7 +169,7 @@ impl Store {
     }
 
     // Persist only a recovery flag. A crash must never resume work as a different identity.
-    fn manual_session(&self) -> Result<bool> {
+    fn personal_session(&self) -> Result<bool> {
         Ok(self.0.query_row(
             "SELECT EXISTS(SELECT 1 FROM setting WHERE key='stopOnRestart')",
             [],
@@ -177,7 +177,7 @@ impl Store {
         )?)
     }
 
-    pub(crate) fn set_manual_session(&self, enabled: bool) -> Result<()> {
+    pub(crate) fn set_personal_session(&self, enabled: bool) -> Result<()> {
         self.tx(|| {
             for entry in self.flows()? {
                 self.disable(&entry.flow)?;
@@ -185,6 +185,7 @@ impl Store {
             self.0
                 .execute("UPDATE flow SET scanned=NULL, error=NULL", [])?;
             if enabled {
+                self.0.execute("UPDATE run SET status='void' WHERE status='failed' AND error='Waiting for organization installation' AND pass NOT IN ('merge','push','post','open')", [])?;
                 self.0
                     .execute("INSERT INTO setting VALUES('stopOnRestart','true')", [])?;
             } else {
@@ -194,7 +195,7 @@ impl Store {
             self.event(
                 "info",
                 if enabled {
-                    "Personal GitHub session. Workflows stopped. GitHub writes require approval."
+                    "Personal GitHub session. Workflows stopped. Saved automation rules apply on start."
                 } else {
                     "Personal session ended. Workflows stopped. GitHub App settings restored."
                 },
@@ -731,7 +732,7 @@ impl Store {
 
     pub fn facts(&self, f: &Flow) -> Result<HashMap<i64, Facts>> {
         let mut facts = HashMap::<i64, Facts>::new();
-        let manual = self.manual_session()?;
+        let personal = self.personal_session()?;
         let time = now();
         let hold=if !f.pr(){None}
             else if self.0.query_row("SELECT base_red FROM flow WHERE id=?",[&f.id],|r|r.get::<_,bool>(0))? {Some("Default branch CI failed".to_owned())}
@@ -739,7 +740,7 @@ impl Store {
         for (n,fixes,finished) in self.query("SELECT p.number,
             (SELECT COUNT(*) FROM run r WHERE r.flow=p.flow AND r.number=p.number AND pass='Fix' AND status='done' AND json_extract(out,'$.commit') IS NOT NULL),
             EXISTS(SELECT 1 FROM merged m WHERE m.flow=p.flow AND m.number=p.number) FROM pr p WHERE p.flow=?",[&f.id],|r|Ok((r.get(0)?,r.get::<_,i64>(1)? as usize,r.get::<_,bool>(2)?)))? {
-            facts.insert(n,Facts{fixes,finished:!f.pr()&&finished,hold:hold.clone(),now:time,manual,..Default::default()});
+            facts.insert(n,Facts{fixes,finished:!f.pr()&&finished,hold:hold.clone(),now:time,personal,..Default::default()});
         }
         for (n,k) in self.query("SELECT m.number,m.kind FROM mark m JOIN pr p USING(flow,number) WHERE m.flow=? AND (m.head=p.head OR (m.kind IN ('pick','skip') AND m.head=json_extract(p.data,'$.origin')))",[&f.id],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?)))?{
             facts.entry(n).or_default().marks.insert(k);
@@ -800,7 +801,7 @@ mod tests {
         let mut f = Flow::new("f", Source::Prs, "o/r");
         f.then.merge = "auto".into();
         db.save(&f)?;
-        db.set_manual_session(true)?;
+        db.set_personal_session(true)?;
         f.on = true;
         db.save(&f)?;
         let item = Item {
@@ -817,7 +818,7 @@ mod tests {
         assert!(db.pending("f")?);
         drop(db);
         let db = Store::open(&path)?;
-        assert!(!db.manual_session()? && !db.pending("f")? && !db.flow("f")?.on);
+        assert!(!db.personal_session()? && !db.pending("f")? && !db.flow("f")?.on);
         assert!(db.marked(&item, "posted")?);
         assert!(db.flows()?[0].scanned.is_none());
         assert_eq!(db.flow("f")?.then.merge, "auto");

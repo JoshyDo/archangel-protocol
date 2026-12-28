@@ -6,7 +6,7 @@ async function go(id) {
   render();
 }
 const mayStart = (f) => {
-  if (S.personalLogin) return ask(`Start as @${S.personalLogin}? Agents can run and prepare local changes. GitHub writes require your click.`);
+  if (S.personalLogin) return ask(`Start as @${S.personalLogin}? Saved rules apply immediately. This may automatically post, push, merge or open PRs under your name.`);
   if (f.flow.source !== "prs" || f.flow.then.merge !== "auto") return true;
   const n = targets(f).flatMap((x) => x.items).filter((p) => p.stage === "ready" && p.acting).length;
   const limit = f.flow.limits.mergesPerHour;

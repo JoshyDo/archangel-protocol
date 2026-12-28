@@ -97,6 +97,8 @@ At startup, Archangel Protocol encrypts the key using the system keychain, verif
 
 The host requests short-lived installation tokens and renews them as needed. Pending installation or authentication errors block repository operations for the configured organization. Archangel Protocol blocks pushes across the installation boundary, including external forks. Other repositories, personal account lookups, and updates continue to use the local `gh` login.
 
+With workflows stopped and hosting off, choose **Settings → GitHub App → Use personal GitHub…** to use your GitHub CLI identity for this session. Check the account and saved rules before starting. Automatic actions run in your name. Quitting restores the GitHub App and stops workflows.
+
 ## Notifications and updates
 
 Both are optional under **Settings**. **Signal · Note to Self** requires a signed-in `signal-cli` with JSON-RPC at `http://localhost:7583/api/v1/rpc` on the host. Messages include counts of errors, pending decisions, and completed PRs, plus workflow names for decisions. Error details stay local.

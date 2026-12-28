@@ -148,7 +148,7 @@ impl State {
             || self.draining(id)
             || self.scans.get(id).is_some_and(|s| s.pending.is_some())
     }
-    pub(crate) fn switch_identity(&mut self, manual: bool) -> Result<()> {
+    pub(crate) fn switch_identity(&mut self, personal: bool) -> Result<()> {
         ensure!(!self.closed, "Quitting the app");
         for w in self.db.flows()? {
             let f = w.flow;
@@ -157,7 +157,7 @@ impl State {
                 "Stop all workflows and wait for pending requests before switching GitHub accounts."
             );
         }
-        self.db.set_manual_session(manual)?;
+        self.db.set_personal_session(personal)?;
         self.scans.clear();
         self.later.clear();
         Ok(())

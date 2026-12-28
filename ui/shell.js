@@ -55,7 +55,7 @@ function pulse() {
   if (S.offline) return dot("error") + "Host disconnected";
   if (failed || (S.beat && S.now - S.beat > 180000)) return dot("error") + "Scheduler stalled";
   const run = S.flows.reduce((n, x) => n + x.running.length, 0);
-  const role = S.personalLogin ? `@${esc(S.personalLogin)} · Manual · ` : { host: "Host · ", remote: "Remote · ", local: "" }[S.account.role];
+  const role = S.personalLogin ? `@${esc(S.personalLogin)} · Personal · ` : { host: "Host · ", remote: "Remote · ", local: "" }[S.account.role];
   return (run ? dot("ok") : dot("")) + role + (run ? count(run, "agent running", "agents running") : "No active agents");
 }
 function navBar() {
@@ -88,7 +88,7 @@ function head(f) {
     ${toggle(f, "xl")}<button class="btn round xl" data-act="scan" data-id="${f.flow.id}" aria-label="Refresh" title="Refresh">${I("refresh")}</button></div>
     ${when(f.flow.group, () => `<div class="seg" aria-label="Repositories">${each(targets(f), (x) => `<button data-target="${x.flow.id}" aria-pressed="${x.flow.id === page}">${esc(x.flow.repo)} · ${x.items.length}${x.running.length ? ` · ${x.running.length} active` : ""}${x.error ? " ⚠" : ""}</button>`)}</div>`)}
     <div class="tabs" role="tablist">${t("dashboard", "pulse", "Dashboard")}${t("cfg", "flow", "Workflow")}${t("pipe", "list", "Pipeline")}${t("log", "clock", "History")}</div>
-    ${when(S.personalLogin && tab === "cfg", () => banner("warn", "You’re editing the saved rules. Automatic GitHub writes are paused for this personal session."))}`;
+    ${when(S.personalLogin && tab === "cfg", () => banner("warn", "You’re editing the saved rules. Automatic actions will use your personal GitHub account."))}`;
 }
 
 // ---- Pipeline ----

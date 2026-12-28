@@ -38,7 +38,7 @@ function githubPanel() {
   if (!S.githubApp || S.account.role === "remote") return "";
   const active = S.personalLogin;
   const note = active
-    ? `Using <strong>@${esc(active)}</strong> for all repositories. Every GitHub write needs your approval. Quitting restores the GitHub App and stops all workflows.`
+    ? `Using <strong>@${esc(active)}</strong> for all repositories. Saved automation rules apply. Quitting restores the GitHub App and stops all workflows.`
     : "Temporarily use the active GitHub CLI account for all repositories. Saved automation rules stay intact.";
   const action = S.account.role === "host" ? "Stop hosting to switch accounts."
     : S.flows.some((f) => f.flow.on || f.draining || f.running.length) ? "Stop all workflows before switching accounts."
@@ -50,7 +50,7 @@ const accountActions = {
   async personalSession() {
     const login = S.personalLogin ? null : await api("personalAccount");
     const message = login
-      ? `Use @${login} for all repositories until you quit? Workflows stay stopped until you start them. Posting, pushing, merging and opening PRs require your click. Your agents may still incur costs.`
+      ? `Use @${login} for all repositories until you quit? Workflows stay stopped until you start them. Saved rules can post, push, merge and open PRs automatically under your name. Your agents may still incur costs.`
       : "Restore the GitHub App? Workflows will stay stopped. Saved automation rules will apply on the next start.";
     if (!await ask(message)) return;
     await api("personalSession", { login });

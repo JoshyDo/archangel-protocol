@@ -7,7 +7,7 @@ use std::collections::HashSet;
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
     pub marks: HashSet<String>,
-    pub manual: bool,
+    pub personal: bool,
     pub fixes: usize,
     pub finished: bool,
     pub hold: Option<String>,
@@ -210,16 +210,9 @@ pub fn decide(item: &Item, runs: &[Run], flow: &Flow, facts: &Facts) -> Decision
                 rules.open()
             }
         });
-    if facts.manual
-        && let Some(write) = decision.action.as_ref().and_then(Action::write)
-        && (!flow.on || !facts.has(write))
-    {
+    if facts.personal && !flow.on && decision.action.as_ref().and_then(Action::write).is_some() {
         decision.action = None;
-        if !flow.on {
-            decision.reason = "Start the workflow to approve GitHub actions.".into();
-        } else if decision.stage != Stage::Findings {
-            decision.reason = "Personal session · Waiting for your approval".into();
-        }
+        decision.reason = "Start the workflow to publish GitHub actions.".into();
     }
     decision
 }
@@ -697,6 +690,11 @@ mod tests {
         f.then.merge = "auto".into();
         assert!(decide(&i, &all, &f, &x).action.is_none());
         f.then.auto_needs_bot = false;
+        assert_eq!(decide(&i, &all, &f, &x).action, Some(Action::Merge));
+        x.personal = true;
+        f.on = false;
+        assert!(decide(&i, &all, &f, &x).action.is_none());
+        f.on = true;
         assert_eq!(decide(&i, &all, &f, &x).action, Some(Action::Merge));
         i.sensitive = true;
         assert!(decide(&i, &all, &f, &x).action.is_none());
