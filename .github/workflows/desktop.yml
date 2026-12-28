@@ -1,0 +1,98 @@
+name: Desktop
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test test/*.test.mjs
+      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev
+      - run: rustup component add clippy rustfmt
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --no-default-features --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --no-default-features
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, bundles: 'app,dmg' }
+          - { os: windows-latest, bundles: nsis }
+          - { os: ubuntu-24.04, bundles: appimage }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libssl-dev libfuse2t64
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features
+      - run: npx --yes @tauri-apps/cli@2.13.1 build --ci --bundles ${{ matrix.bundles }} -- --locked
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+      - name: Prepare update packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(cargo metadata --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | jq -r '.packages[0].version')
+          mkdir -p release
+          prefix="release/Archangel-Protocol-$version"
+          bundle=src-tauri/target/release/bundle
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-ARM64)
+              app="$bundle/macos/Archangel Protocol.app"
+              codesign --verify --deep --strict "$app"
+              ditto -c -k --keepParent "$app" "$prefix-mac-arm64.zip"
+              cp "$bundle"/dmg/*.dmg "$prefix-mac-arm64.dmg" ;;
+            Windows-X64) cp "$bundle"/nsis/*.exe "$prefix-win-x64.exe" ;;
+            Linux-X64) cp "$bundle"/appimage/*.AppImage "$prefix-linux-x86_64.AppImage" ;;
+            *) echo "Unsupported update platform: $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            release/Archangel-Protocol-*.dmg
+            release/Archangel-Protocol-*.zip
+            release/Archangel-Protocol-*.AppImage
+            release/Archangel-Protocol-*.exe
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for target in mac-arm64.zip mac-arm64.dmg linux-x86_64.AppImage win-x64.exe; do
+            test -s "Archangel-Protocol-${TAG#v}-$target"
+          done
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Archangel Protocol ${TAG#v}" --generate-notes Archangel-Protocol-*

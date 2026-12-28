@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Archangel Protocol",
+  "identifier": "de.dorstdigital.archangel-protocol",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main", "title": "Archangel Protocol", "create": false,
+      "width": 1320, "height": 860, "minWidth": 760, "minHeight": 520,
+      "backgroundColor": "#27292e", "dragDropEnabled": false
+    }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'",
+      "capabilities": [{
+        "identifier": "main-window",
+        "windows": ["main"],
+        "permissions": [
+          "core:window:allow-start-dragging",
+          "core:window:allow-toggle-maximize",
+          "notification:allow-is-permission-granted"
+        ]
+      }]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "resources": { "../LICENSE": "LICENSE" },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "minimumSystemVersion": "13.0" }
+  }
+}
