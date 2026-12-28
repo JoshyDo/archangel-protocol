@@ -442,7 +442,7 @@ fn click_only_applies_to_the_selected_head_and_stale_scans_cannot_restore_it() -
 }
 
 #[test]
-fn temporary_personal_session_overrides_auto_writes_until_a_click() -> Result<()> {
+fn personal_session_respects_auto_writes_after_start() -> Result<()> {
     let mut f = flow(Source::Prs);
     f.then.merge = "auto".into();
     f.then.findings = "auto".into();
@@ -468,12 +468,6 @@ fn temporary_personal_session_overrides_auto_writes_until_a_click() -> Result<()
     c.control("start")?;
     c.idle();
     c.steps(5)?;
-    assert!(c.writes().is_empty());
-    for (n, kind) in [(1, "merge"), (2, "post"), (3, "push")] {
-        assert_eq!(c.select("detail", n)?["can"][kind], true);
-        c.select(kind, n)?;
-    }
-    c.steps(6)?;
     let writes = c.writes();
     assert_eq!(writes.len(), 3);
     assert!(writes.contains(&"merge o/r#1".into()) && writes.contains(&"comment 2".into()));
@@ -487,7 +481,7 @@ fn temporary_personal_session_overrides_auto_writes_until_a_click() -> Result<()
 }
 
 #[test]
-fn personal_session_blocks_automatic_branch_push_and_pr_creation() -> Result<()> {
+fn personal_session_allows_configured_branch_push_and_pr_creation() -> Result<()> {
     let mut f = flow(Source::Tasks);
     f.on = false;
     f.then.open = "auto".into();
@@ -503,9 +497,6 @@ fn personal_session_blocks_automatic_branch_push_and_pr_creation() -> Result<()>
         .call("addTask", &json!({"flow":"one","title":"Add a setting"}))?;
     c.control("start")?;
     c.steps(6)?;
-    assert!(c.writes().is_empty());
-    c.select("open", 1)?;
-    c.steps(3)?;
     assert_eq!(c.writes().len(), 2);
     Ok(())
 }
